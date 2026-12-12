@@ -6,12 +6,23 @@ const { build } = require('./contextBuilder');
 const llm = require('./llm');
 const { SYSTEM } = require('./prompt');
 
+let lastLlmError = null;
 const app = express();
 app.use(express.json({ limit: '256kb' }));
 app.get('/health', (req, res) => res.json({
   ok: true,
   config: { support_key_set: !!process.env.SUPPORT_API_KEY, openrouter_key_set: !!process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL || null, provider: process.env.LLM_PROVIDER || 'openrouter', stub: process.env.LLM_STUB === '1' },
+  last_llm_error: lastLlmError,
 }));
+
+// Diagnostic: lists Haiku model ids from OpenRouter's public catalogue (no secrets), so the exact slug can be copied.
+app.get('/diag/models', async (req, res) => {
+  try {
+    const r = await fetch((process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1') + '/models', { signal: AbortSignal.timeout(15000) });
+    const j = await r.json();
+    res.json({ status: r.status, haiku: (j.data || []).map(m => m.id).filter(id => /haiku/i.test(id)) });
+  } catch (e) { res.json({ error: String(e.message) }); }
+});
 
 const reply = (reply, action, handoff_summary = '') => ({ reply, action, handoff_summary: action === 'handoff' ? (handoff_summary || 'Staff review needed; see conversation.') : '' });
 
@@ -37,7 +48,7 @@ async function handle(body) {
   let out;
   try { out = await llm.ask(system, msgs); }
   catch (e) {
-    console.error('LLM failure:', String(e.message).slice(0, 200));
+    console.error('LLM failure:', String(e.message).slice(0, 200)); lastLlmError = String(e.message).slice(0, 200);
     out = reply('Sorry, I am having trouble looking this up right now. I have passed your question to the team so they can help you directly.', 'handoff',
       `${session.name} (${session.roll_no}, ${bundle.batch.ok ? bundle.batch.data.name : 'batch ' + session.batch_id}) asked: "${message.slice(0, 300)}". The assistant could not generate an answer (technical error). Please respond manually.`);
   }
