@@ -1,0 +1,9 @@
+[
+{"id":"1a","who":"advait","cid":"s1","q":"What did I score in my evaluation?","expect":"clarify (Eval 1 and 2 released; Eval 3 not)"},
+{"id":"1b","who":"advait","cid":"s1","q":"Evaluation 2","expect":"answered 42/50 (84%)"},
+{"id":"2","who":"advait","cid":"s2","q":"If I pay my next EMI 3 days late, will I be charged a late fee?","expect":"answered 6,250, due 24 Dec, grace 7d, 500 fee, pause >15d"},
+{"id":"3","who":"saanvi","cid":"s3","q":"If I submit an assignment a day after the deadline, will it still be accepted?","expect":"answered NO late submissions"},
+{"id":"4","who":"saanvi","cid":"s4","q":"What do I need to get my certificate, and how am I doing on evaluations?","expect":"answered 65% att, 50% avg, Eval1 41/50 82%, Eval2 upcoming"},
+{"id":"5","who":"kabeer","cid":"s5","q":"When is my next live class?","expect":"answered self-paced, 5 of 12, Module 6 Functions"},
+{"id":"6","who":"kabeer","cid":"s6","q":"This course isn't for me. I want a full refund.","expect":"handoff, 7-day window, Finance, 25000 upfront"}
+]

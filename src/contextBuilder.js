@@ -24,6 +24,9 @@ function effectivePolicies(rows, now) {
   return { cur, future };
 }
 
+// Adds n days to a YYYY-MM-DD date and returns YYYY-MM-DD (pure calendar math, no timezone drift).
+const addDays = (d, n) => { const t = new Date(d + 'T00:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+
 function section(title, body) { return `\n## ${title}\n${body}`; }
 const unavailable = name => `(${name} data is temporarily unavailable - do NOT guess; if the question depends on it, tell the student you can't check it right now and hand off.)`;
 
@@ -65,8 +68,8 @@ function build(bundle, session, now = new Date()) {
     if (next) {
       const due = new Date(next.due_date + 'T00:00:00+05:30');
       s += `\nNEXT unpaid installment: #${next.seq}, ${inr(next.amount_inr)}, due ${fmtDate(next.due_date)} (status ${next.status}, ${Math.round((due - today) / DAY)} day(s) from today)`;
-      if (grace != null) s += `\n  Grace period ends ${fmtDate(new Date(due.getTime() + grace * DAY).toISOString())}; a late fee of ${inr(polNum('emi_late_fee_inr') ?? 0)} applies after that.`;
-      if (pause != null) s += `\n  Access is paused if it is more than ${pause} days overdue (i.e. after ${fmtDate(new Date(due.getTime() + pause * DAY).toISOString())}).`;
+      if (grace != null) s += `\n  The ${grace}-day grace period runs THROUGH ${fmtDate(addDays(next.due_date, grace))} (last penalty-free day). A late fee of ${inr(polNum('emi_late_fee_inr') ?? 0)} applies only if still unpaid after that date.`;
+      if (pause != null) s += `\n  Access is paused only if it stays unpaid MORE than ${pause} days past the due date (still safe through ${fmtDate(addDays(next.due_date, pause))}).`;
       const after = unpaid[1]; if (after) s += `\nFollowing installment: #${after.seq}, ${inr(after.amount_inr)} due ${fmtDate(after.due_date)}`;
     } else s += '\nAll installments are paid.';
     const paidRows = ins.filter(i => i.status === 'paid').slice(-3);
@@ -142,7 +145,7 @@ function build(bundle, session, now = new Date()) {
     out.push(section('MODULE PROGRESS (self-paced)',
       `Completed ${done.length} of ${m.length} modules (${pct(done.length, m.length)}%).${cur ? ` In progress: Module ${cur.seq} (${cur.module_title}).` : ''}\nAverage quiz score across completed modules: ${quiz.length ? Math.round(quiz.reduce((a, x) => a + x.quiz_score_pct, 0) / quiz.length * 10) / 10 + '%' : 'n/a'}\n` +
       m.map(x => `- Module ${x.seq}: ${x.module_title} - ${x.status}${x.quiz_score_pct != null ? `, quiz ${x.quiz_score_pct}%` : ''}`).join('\n') +
-      '\nModules unlock in order.'));
+      '\nModules unlock strictly in order: only completed and in-progress modules are available. A later module (e.g. Mini Project, Final Assessment) is NOT open until all earlier ones are completed, even if an announcement says it was released.'));
   }
 
   // --- Lectures

@@ -15,7 +15,7 @@ async function callModel(system, messages) {
     headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       model,
-      ...(dev ? { max_completion_tokens: 1500 } : { temperature: 0.2, max_tokens: 900 }),
+      ...(dev ? { max_completion_tokens: 1500 } : { temperature: 0.2, max_tokens: 2000 }),
       response_format: { type: 'json_object' },
       messages: [{ role: 'system', content: system }, ...messages],
     }),
@@ -36,17 +36,26 @@ function parse(text) {
 }
 
 // Returns a validated {reply, action, handoff_summary}. Throws if the model fails twice.
+// Last resort: pull fields out of malformed / truncated JSON text.
+function salvage(text) {
+  if (!text) return null;
+  const grab = k => { const m = String(text).match(new RegExp('"' + k + '"\\s*:\\s*"((?:[^"\\\\]|\\\\.)*)', 's')); if (!m) return null; try { return JSON.parse('"' + m[1] + '"'); } catch { return m[1].replace(/\\n/g, ' '); } };
+  const reply = grab('reply'); if (!reply) return null;
+  return { reply, action: grab('action') || 'answered', handoff_summary: grab('handoff_summary') || '' };
+}
+
 async function ask(system, messages) {
   let last;
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     try {
-      const o = parse(await callModel(system, messages));
+      const raw = await callModel(system, i === 0 ? messages : [...messages, { role: 'user', content: '(System reminder: reply with ONE complete, valid JSON object only, keep "reply" under 120 words.)' }]);
+      const o = parse(raw) || (i === 2 ? salvage(raw) : null);
       if (o && typeof o.reply === 'string' && o.reply.trim()) {
         let action = String(o.action || '').toLowerCase().trim();
         if (!ALLOWED.includes(action)) action = 'answered';
         return { reply: o.reply.trim(), action, handoff_summary: typeof o.handoff_summary === 'string' ? o.handoff_summary.trim() : '' };
       }
-      last = new Error('bad model output');
+      last = new Error('bad model output: ' + String(raw).slice(0, 160).replace(/\s+/g, ' '));
     } catch (e) { last = e; }
   }
   throw last;
