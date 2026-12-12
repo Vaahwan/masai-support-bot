@@ -8,7 +8,10 @@ const { SYSTEM } = require('./prompt');
 
 const app = express();
 app.use(express.json({ limit: '256kb' }));
-app.get('/health', (req, res) => res.json({ ok: true }));
+app.get('/health', (req, res) => res.json({
+  ok: true,
+  config: { support_key_set: !!process.env.SUPPORT_API_KEY, openrouter_key_set: !!process.env.OPENROUTER_API_KEY, model: process.env.OPENROUTER_MODEL || null, provider: process.env.LLM_PROVIDER || 'openrouter', stub: process.env.LLM_STUB === '1' },
+}));
 
 const reply = (reply, action, handoff_summary = '') => ({ reply, action, handoff_summary: action === 'handoff' ? (handoff_summary || 'Staff review needed; see conversation.') : '' });
 
