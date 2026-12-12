@@ -4,7 +4,7 @@ const ALLOWED = ['answered', 'clarify', 'handoff'];
 async function callModel(system, messages) {
   // LLM_PROVIDER=openai is for LOCAL DEV TESTING ONLY. The submitted bot must run with LLM_PROVIDER=openrouter (Haiku 5.5).
   const dev = process.env.LLM_PROVIDER === 'openai';
-  const base = dev ? 'https://api.openai.com/v1' : process.env.OPENROUTER_BASE_URL;
+  const base = dev ? 'https://api.openai.com/v1' : (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1');
   const key = dev ? process.env.OPENAI_API_KEY : process.env.OPENROUTER_API_KEY;
   const model = dev ? process.env.OPENAI_MODEL : process.env.OPENROUTER_MODEL;
   if (process.env.LLM_STUB === '1' || !key || !model) {
